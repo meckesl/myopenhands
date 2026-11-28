@@ -1,6 +1,6 @@
 # myopenhands
 
-Scripts to install [OpenHands](https://github.com/OpenHands/OpenHands) (Agent Canvas) on a Debian or Ubuntu VPS.
+Scripts to install [OpenHands](https://github.com/OpenHands/OpenHands) (Agent Canvas) on an Ubuntu 26.04 VPS (Debian 12+ and Ubuntu 22.04+ also work).
 The agent runs inside the official Docker image (`ghcr.io/openhands/agent-canvas`), so it can only touch the
 projects directory mounted at `/projects`, not the rest of the VPS.
 
@@ -17,7 +17,7 @@ projects directory mounted at `/projects`, not the rest of the VPS.
 
 ## Requirements
 
-- Debian 12+ or Ubuntu 22.04+, root access. The OpenHands docs suggest at least 2 vCPU / 4 GB RAM.
+- Ubuntu 26.04 LTS (the target; Ubuntu 22.04+ and Debian 12+ also work), root access. The OpenHands docs suggest at least 2 vCPU / 4 GB RAM.
 - About 10 GB free disk space: the image is about 7 GB.
 - For HTTPS: a DNS `A`/`AAAA` record pointing your domain to the VPS. Ports 80 and 443 must be reachable.
 - An LLM provider API key (Anthropic, OpenAI, …). You enter it in the OpenHands UI after installing.
