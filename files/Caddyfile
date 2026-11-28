@@ -1,0 +1,5 @@
+# Managed by myopenhands/install.sh
+{$OPENHANDS_DOMAIN} {
+	encode gzip
+	reverse_proxy 127.0.0.1:{$OPENHANDS_PORT}
+}

@@ -1,0 +1,22 @@
+[Unit]
+Description=OpenHands Agent Canvas (Docker)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/openhands/openhands.conf
+ExecStartPre=-/usr/bin/docker rm -f openhands
+ExecStart=/usr/bin/docker run --rm --name openhands \
+  --env-file /etc/openhands/container.env \
+  -p 127.0.0.1:${OPENHANDS_PORT}:8000 \
+  -v openhands-state:/home/openhands/.openhands \
+  -v ${OPENHANDS_PROJECTS_DIR}:/projects \
+  ${OPENHANDS_IMAGE}
+ExecStop=/usr/bin/docker stop -t 30 openhands
+Restart=always
+RestartSec=10
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
