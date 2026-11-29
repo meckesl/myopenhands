@@ -40,3 +40,15 @@ wait_until_ready() {
   done
   return 1
 }
+
+# Polls until a URL answers successfully (used for services without an /alive route).
+wait_until_up() {
+  local url=$1
+  for _ in $(seq 1 30); do
+    if curl -fs -o /dev/null "$url"; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}

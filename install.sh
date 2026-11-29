@@ -17,6 +17,9 @@ Usage: sudo ./install.sh [options]
                        (default: /srv/openhands/projects).
   --port PORT          Loopback port the container is published on (default: 8000).
   --no-firewall        Do not install or configure ufw.
+  --ollama             Install Ollama and pull a local model so OpenHands can use it
+                       as its LLM provider instead of a cloud API.
+  --ollama-model MODEL Ollama model to pull with --ollama (default: qwen3-coder).
   -h, --help           Show this help.
 USAGE
 }
@@ -26,6 +29,8 @@ VERSION=""
 PROJECTS_DIR=/srv/openhands/projects
 PORT=8000
 FIREWALL=1
+OLLAMA=0
+OLLAMA_MODEL=qwen3-coder
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN=${2:?--domain needs a value}; shift 2 ;;
@@ -33,6 +38,8 @@ while [ $# -gt 0 ]; do
     --projects-dir) PROJECTS_DIR=${2:?--projects-dir needs a value}; shift 2 ;;
     --port) PORT=${2:?--port needs a value}; shift 2 ;;
     --no-firewall) FIREWALL=0; shift ;;
+    --ollama) OLLAMA=1; shift ;;
+    --ollama-model) OLLAMA_MODEL=${2:?--ollama-model needs a value}; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "Unknown option: $1" ;;
   esac
@@ -97,6 +104,34 @@ install -d "$PROJECTS_DIR"
 # The container runs as uid 10001.
 chown 10001:10001 "$PROJECTS_DIR"
 
+if [ "$OLLAMA" -eq 1 ]; then
+  if ! command -v ollama >/dev/null 2>&1; then
+    log "Installing Ollama (official installer, curl | sh)"
+    curl -fsSL https://ollama.com/install.sh | sh
+    systemctl enable --now ollama >/dev/null 2>&1 || true
+  fi
+
+  # The OpenHands container reaches the host through host.docker.internal, so Ollama
+  # must listen beyond loopback. ufw (enabled below by default) blocks port 11434
+  # from the outside; --no-firewall is checked at the end.
+  log "Configuring Ollama (0.0.0.0:11434, 32k context, model kept loaded)"
+  install -d /etc/systemd/system/ollama.service.d
+  cat > /etc/systemd/system/ollama.service.d/myopenhands.conf <<OLLAMA_CONF
+[Service]
+Environment="OLLAMA_HOST=0.0.0.0:11434"
+Environment="OLLAMA_CONTEXT_LENGTH=32768"
+Environment="OLLAMA_KEEP_ALIVE=-1"
+OLLAMA_CONF
+  systemctl daemon-reload
+  systemctl restart ollama
+
+  log "Waiting for Ollama"
+  wait_until_up "http://127.0.0.1:11434/api/version" || die "Ollama did not become ready; check: journalctl -u ollama"
+
+  log "Pulling Ollama model ${OLLAMA_MODEL} (several GB; this can take a while)"
+  ollama pull "$OLLAMA_MODEL"
+fi
+
 log "Pulling ${IMAGE} (several GB, this can take a while)"
 docker pull -q "$IMAGE"
 
@@ -153,4 +188,17 @@ else
   echo "  URL:      http://localhost:${PORT}/ (while the tunnel is open)"
 fi
 echo "  API key:  ${KEY}"
-echo "  Enter the API key in the UI, then set your LLM provider and key in Settings."
+if [ "$OLLAMA" -eq 1 ]; then
+  cat <<INFO
+  Local LLM:  Ollama serving ${OLLAMA_MODEL}
+    In Settings > LLM, add a profile (Advanced tab):
+      Custom model: openai/${OLLAMA_MODEL}
+      Base URL:     http://host.docker.internal:11434/v1
+      API key:      ollama
+INFO
+  if [ "$FIREWALL" -eq 0 ]; then
+    warn "Ollama listens on 0.0.0.0:11434 and the firewall is disabled - block port 11434 externally!"
+  fi
+else
+  echo "  Enter the API key in the UI, then set your LLM provider and key in Settings."
+fi

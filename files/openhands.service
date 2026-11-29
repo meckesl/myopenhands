@@ -9,6 +9,7 @@ EnvironmentFile=/etc/openhands/openhands.conf
 ExecStartPre=-/usr/bin/docker rm -f openhands
 ExecStart=/usr/bin/docker run --rm --name openhands \
   --env-file /etc/openhands/container.env \
+  --add-host host.docker.internal:host-gateway \
   -p 127.0.0.1:${OPENHANDS_PORT}:8000 \
   -v openhands-state:/home/openhands/.openhands \
   -v ${OPENHANDS_PROJECTS_DIR}:/projects \

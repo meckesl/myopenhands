@@ -14,6 +14,9 @@ projects directory mounted at `/projects`, not the rest of the VPS.
 - A random API key in `/etc/openhands/container.env` (root-only). Every API call needs it, and the UI asks for it on first visit.
 - With `--domain`: Caddy as an HTTPS reverse proxy, with an automatic Let's Encrypt certificate.
 - A ufw firewall that only allows SSH, plus 80/443 when a domain is set (skip it with `--no-firewall`).
+- With `--ollama`: Ollama installed via its official installer, the model pulled (`--ollama-model`, default
+  `qwen3-coder`), and OpenHands pointed at it through `http://host.docker.internal:11434/v1`. Ollama is configured
+  with a 32k context and keeps the model loaded. You still pick the model in Settings once.
 
 ## Requirements
 
@@ -21,6 +24,8 @@ projects directory mounted at `/projects`, not the rest of the VPS.
 - About 10 GB free disk space: the image is about 7 GB.
 - For HTTPS: a DNS `A`/`AAAA` record pointing your domain to the VPS. Ports 80 and 443 must be reachable.
 - An LLM provider API key (Anthropic, OpenAI, …). You enter it in the OpenHands UI after installing.
+- For `--ollama`: roughly 20 GB extra disk for the `qwen3-coder` model, and ideally a GPU. Without one Ollama falls
+  back to CPU, which is noticeably slower.
 
 ## Install
 
@@ -30,7 +35,17 @@ cd myopenhands
 sudo ./install.sh --domain openhands.example.com
 ```
 
-The script prints the URL and the API key at the end. Open the URL, paste the key, then set your LLM in **Settings**.
+To use a local model instead of a cloud API, add `--ollama`:
+
+```sh
+sudo ./install.sh --domain openhands.example.com --ollama
+# or, with a different model size:
+sudo ./install.sh --domain openhands.example.com --ollama --ollama-model qwen3-coder:30b
+```
+
+The script prints the URL, the API key, and (with `--ollama`) the exact Settings > LLM values at the end.
+Enter them in the UI: paste the API key, and under **Settings > LLM > Advanced** set the custom model
+(`openai/qwen3-coder`), base URL (`http://host.docker.internal:11434/v1`) and a placeholder API key (`ollama`).
 
 Without `--domain`, the UI stays on the VPS loopback. Reach it through an SSH tunnel:
 
@@ -48,8 +63,11 @@ Options (`./install.sh --help`):
 | `--projects-dir DIR` | `/srv/openhands/projects` | Host directory mounted as `/projects` |
 | `--port PORT` | `8000` | Loopback port of the container |
 | `--no-firewall` | | Do not touch ufw |
+| `--ollama` | off | Install Ollama and serve the model locally |
+| `--ollama-model MODEL` | `qwen3-coder` | Ollama model to pull with `--ollama` |
 
 Re-running `install.sh` is safe: it keeps the API key and your data, and applies the new options.
+It also re-applies the Ollama configuration and pulls the model if it is missing.
 
 ## Day-to-day
 
@@ -61,12 +79,18 @@ sudo ./update.sh                                      # update to the latest rel
 sudo ./update.sh 1.46.0                               # or switch to a given version
 sudo ./uninstall.sh                                   # remove the service, keep data
 sudo ./uninstall.sh --purge                           # also delete settings, conversations, key and image
+sudo systemctl status ollama                          # local LLM service (with --ollama)
+ollama list                                           # installed models
+ollama pull qwen3-coder:30b                           # add another model size
 ```
 
 To change the API key, edit both values in `/etc/openhands/container.env`, then run `sudo systemctl restart openhands`.
+Ollama stays installed after `uninstall.sh`; to remove it too, uninstall the `ollama` package and
+`/etc/systemd/system/ollama.service.d/myopenhands.conf`.
 
 ## Security notes
 
 - Anyone who has the API key can run commands in the sandbox and read everything under the projects directory. That includes any credentials you give the agent.
 - If you can, restrict port 443 to your own IPs in your provider's firewall as well.
 - Since Agent Canvas 1.46.0, setting only `LOCAL_BACKEND_API_KEY` (as the upstream docs show) leaves the agent server API unauthenticated in the Docker image. `install.sh` therefore also sets `OH_SESSION_API_KEYS_0`, which turns authentication on.
+- With `--ollama`, Ollama listens on `0.0.0.0:11434` so the container can reach it via `host.docker.internal`; ufw blocks it from outside (it is configured by default). Never combine `--ollama` with `--no-firewall` unless port 11434 is blocked elsewhere.
