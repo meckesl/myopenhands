@@ -19,7 +19,7 @@ Usage: sudo ./install.sh [options]
   --no-firewall        Do not install or configure ufw.
   --ollama             Install Ollama and pull a local model so OpenHands can use it
                        as its LLM provider instead of a cloud API.
-  --ollama-model MODEL Ollama model to pull with --ollama (default: qwen3-coder).
+  --ollama-model MODEL Ollama model to pull with --ollama (default: qwen2.5-coder:7b).
   -h, --help           Show this help.
 USAGE
 }
@@ -30,7 +30,7 @@ PROJECTS_DIR=/srv/openhands/projects
 PORT=8000
 FIREWALL=1
 OLLAMA=0
-OLLAMA_MODEL=qwen3-coder
+OLLAMA_MODEL=qwen2.5-coder:7b
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN=${2:?--domain needs a value}; shift 2 ;;
@@ -114,13 +114,16 @@ if [ "$OLLAMA" -eq 1 ]; then
   # The OpenHands container reaches the host through host.docker.internal, so Ollama
   # must listen beyond loopback. ufw (enabled below by default) blocks port 11434
   # from the outside; --no-firewall is checked at the end.
-  log "Configuring Ollama (0.0.0.0:11434, 32k context, model kept loaded)"
+  log "Configuring Ollama (0.0.0.0:11434, 32k context, one model kept loaded)"
   install -d /etc/systemd/system/ollama.service.d
   cat > /etc/systemd/system/ollama.service.d/myopenhands.conf <<OLLAMA_CONF
 [Service]
 Environment="OLLAMA_HOST=0.0.0.0:11434"
 Environment="OLLAMA_CONTEXT_LENGTH=32768"
 Environment="OLLAMA_KEEP_ALIVE=-1"
+# KEEP_ALIVE=-1 never unloads idle models; cap at one so a second model evicts the
+# first instead of both staying resident and pushing the host into swap.
+Environment="OLLAMA_MAX_LOADED_MODELS=1"
 OLLAMA_CONF
   systemctl daemon-reload
   systemctl restart ollama
@@ -192,9 +195,10 @@ if [ "$OLLAMA" -eq 1 ]; then
   cat <<INFO
   Local LLM:  Ollama serving ${OLLAMA_MODEL}
     In Settings > LLM, add a profile (Advanced tab):
-      Custom model: openai/${OLLAMA_MODEL}
-      Base URL:     http://host.docker.internal:11434/v1
-      API key:      ollama
+      Custom model:        ollama/${OLLAMA_MODEL}
+      Base URL:            http://host.docker.internal:11434
+      API key:             ollama
+      Native tool calling: off
 INFO
   if [ "$FIREWALL" -eq 0 ]; then
     warn "Ollama listens on 0.0.0.0:11434 and the firewall is disabled - block port 11434 externally!"

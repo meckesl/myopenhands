@@ -15,8 +15,8 @@ projects directory mounted at `/projects`, not the rest of the VPS.
 - With `--domain`: Caddy as an HTTPS reverse proxy, with an automatic Let's Encrypt certificate.
 - A ufw firewall that only allows SSH, plus 80/443 when a domain is set (skip it with `--no-firewall`).
 - With `--ollama`: Ollama installed via its official installer, the model pulled (`--ollama-model`, default
-  `qwen3-coder`), and OpenHands pointed at it through `http://host.docker.internal:11434/v1`. Ollama is configured
-  with a 32k context and keeps the model loaded. You still pick the model in Settings once.
+  `qwen2.5-coder:7b`), and OpenHands pointed at it through `http://host.docker.internal:11434`. Ollama is configured
+  with a 32k context and keeps one model loaded at a time. You still pick the model in Settings once.
 
 ## Requirements
 
@@ -24,8 +24,8 @@ projects directory mounted at `/projects`, not the rest of the VPS.
 - About 10 GB free disk space: the image is about 7 GB.
 - For HTTPS: a DNS `A`/`AAAA` record pointing your domain to the VPS. Ports 80 and 443 must be reachable.
 - An LLM provider API key (Anthropic, OpenAI, …). You enter it in the OpenHands UI after installing.
-- For `--ollama`: roughly 20 GB extra disk for the `qwen3-coder` model, and ideally a GPU. Without one Ollama falls
-  back to CPU, which is noticeably slower.
+- For `--ollama`: about 5 GB extra disk and 8 GB extra RAM for `qwen2.5-coder:7b`, and ideally a GPU. On CPU only
+  it works, but slowly: the first agent step can take a few minutes while the model reads the system prompt.
 
 ## Install
 
@@ -40,12 +40,16 @@ To use a local model instead of a cloud API, add `--ollama`:
 ```sh
 sudo ./install.sh --domain openhands.example.com --ollama
 # or, with a different model size:
-sudo ./install.sh --domain openhands.example.com --ollama --ollama-model qwen3-coder:30b
+sudo ./install.sh --domain openhands.example.com --ollama --ollama-model qwen2.5-coder:14b
 ```
 
 The script prints the URL, the API key, and (with `--ollama`) the exact Settings > LLM values at the end.
 Enter them in the UI: paste the API key, and under **Settings > LLM > Advanced** set the custom model
-(`openai/qwen3-coder`), base URL (`http://host.docker.internal:11434/v1`) and a placeholder API key (`ollama`).
+(`ollama/qwen2.5-coder:7b`), base URL (`http://host.docker.internal:11434`) and a placeholder API key (`ollama`),
+and turn **native tool calling off**. That is the setup tested with OpenHands.
+
+`qwen3-coder` is not the default on purpose: it is about 19 GB, too slow on CPU, and its tool calling did not work
+with OpenHands in our tests.
 
 Without `--domain`, the UI stays on the VPS loopback. Reach it through an SSH tunnel:
 
@@ -64,7 +68,7 @@ Options (`./install.sh --help`):
 | `--port PORT` | `8000` | Loopback port of the container |
 | `--no-firewall` | | Do not touch ufw |
 | `--ollama` | off | Install Ollama and serve the model locally |
-| `--ollama-model MODEL` | `qwen3-coder` | Ollama model to pull with `--ollama` |
+| `--ollama-model MODEL` | `qwen2.5-coder:7b` | Ollama model to pull with `--ollama` |
 
 Re-running `install.sh` is safe: it keeps the API key and your data, and applies the new options.
 It also re-applies the Ollama configuration and pulls the model if it is missing.
@@ -81,7 +85,8 @@ sudo ./uninstall.sh                                   # remove the service, keep
 sudo ./uninstall.sh --purge                           # also delete settings, conversations, key and image
 sudo systemctl status ollama                          # local LLM service (with --ollama)
 ollama list                                           # installed models
-ollama pull qwen3-coder:30b                           # add another model size
+ollama pull qwen2.5-coder:14b                         # add another model size
+ollama ps                                             # models loaded in memory
 ```
 
 To change the API key, edit both values in `/etc/openhands/container.env`, then run `sudo systemctl restart openhands`.
