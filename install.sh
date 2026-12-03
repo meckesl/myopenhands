@@ -67,7 +67,10 @@ systemctl enable --now docker
 
 if [ -z "$VERSION" ]; then
   VERSION=$(latest_version || true)
-  [ -n "$VERSION" ] || die "Could not look up the latest OpenHands release; pass --version (e.g. --version 1.46.0)."
+  if [ -z "$VERSION" ]; then
+    warn "Could not look up the latest OpenHands release; falling back to ${DEFAULT_VERSION}."
+    VERSION=$DEFAULT_VERSION
+  fi
 fi
 IMAGE="${IMAGE_REPO}:${VERSION}"
 

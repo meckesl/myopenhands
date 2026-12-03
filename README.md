@@ -44,7 +44,7 @@ Options (`./install.sh --help`):
 | Option | Default | |
 |---|---|---|
 | `--domain DOMAIN` | none | Serve on `https://DOMAIN` through Caddy |
-| `--version VERSION` | latest release | Image tag, e.g. `1.46.0` |
+| `--version VERSION` | latest release (currently `1.48.0`) | Image tag, e.g. `1.48.0` |
 | `--projects-dir DIR` | `/srv/openhands/projects` | Host directory mounted as `/projects` |
 | `--port PORT` | `8000` | Loopback port of the container |
 | `--no-firewall` | | Do not touch ufw |
@@ -58,7 +58,7 @@ sudo systemctl status openhands                      # service state
 sudo journalctl -u openhands -f                       # logs
 sudo sed -n 's/^OH_SESSION_API_KEYS_0=//p' /etc/openhands/container.env   # show the API key
 sudo ./update.sh                                      # update to the latest release
-sudo ./update.sh 1.46.0                               # or switch to a given version
+sudo ./update.sh 1.48.0                               # or switch to a given version
 sudo ./uninstall.sh                                   # remove the service, keep data
 sudo ./uninstall.sh --purge                           # also delete settings, conversations, key and image
 ```
@@ -69,4 +69,5 @@ To change the API key, edit both values in `/etc/openhands/container.env`, then 
 
 - Anyone who has the API key can run commands in the sandbox and read everything under the projects directory. That includes any credentials you give the agent.
 - If you can, restrict port 443 to your own IPs in your provider's firewall as well.
-- Since Agent Canvas 1.46.0, setting only `LOCAL_BACKEND_API_KEY` (as the upstream docs show) leaves the agent server API unauthenticated in the Docker image. `install.sh` therefore also sets `OH_SESSION_API_KEYS_0`, which turns authentication on.
+- Setting only `LOCAL_BACKEND_API_KEY` (as the upstream docs show) leaves the agent server API unauthenticated in the Docker image: the entrypoint only exports `OH_SESSION_API_KEYS_0` when neither variable is set, and agent-server authenticates on that variable alone. This holds for 1.46.0 through 1.48.0 — same `docker/entrypoint.sh` — so `install.sh` sets both and `update.sh` keeps them.
+- Without `--version`, the scripts use the latest release; if the lookup fails (no outbound access to github.com) they fall back to `1.48.0`.
