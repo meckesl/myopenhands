@@ -6,7 +6,7 @@ CONF_FILE=$CONF_DIR/openhands.conf
 SECRETS_FILE=$CONF_DIR/container.env
 IMAGE_REPO=ghcr.io/openhands/agent-canvas
 # Used when the latest-release lookup fails (offline VPS, GitHub hiccup).
-DEFAULT_VERSION=1.48.0
+DEFAULT_VERSION=1.50.0
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mWARNING:\033[0m %s\n' "$*" >&2; }
