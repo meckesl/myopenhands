@@ -1,0 +1,63 @@
+{
+  "schema_version": 4,
+  "agent_kind": "openhands",
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "default",
+  "revision": 35,
+  "mcp_server_refs": null,
+  "secret_refs": null,
+  "integration_refs": null,
+  "sandbox": null,
+  "sandbox_grouping_strategy": null,
+  "llm_profile_ref": "minimax-m3",
+  "available_llm_profile_refs": [
+    "minimax-m3",
+    "gpt-5.4",
+    "gpt-5.5"
+  ],
+  "agent": "CodeActAgent",
+  "tools": null,
+  "persona": null,
+  "system_message_suffix": "ROUTING IS MANDATORY. Your FIRST action in every conversation must be to call route_task_to_model \u2014 before answering, before any other tool, even for a one-word answer. Then follow the route it assigns. Re-route only for a substantially different task. If the tool errors, continue on the current model.",
+  "disabled_skills": [],
+  "public_skills": [
+    "add-skill",
+    "agent-canvas-environment",
+    "agent-memory",
+    "agent-sdk-builder",
+    "canvas-extension-api",
+    "code-review",
+    "cve-remediation-factory",
+    "docker",
+    "github",
+    "openhands-api",
+    "openhands-automation",
+    "openhands-sdk",
+    "show-me",
+    "skill-creator",
+    "software-factory",
+    "ssh"
+  ],
+  "condenser": {
+    "condenser_kind": "llm_summarizing",
+    "enabled": true,
+    "max_size": 240,
+    "max_tokens": null,
+    "keep_first": 2,
+    "minimum_progress": 0.1,
+    "hard_context_reset_max_retries": 5,
+    "hard_context_reset_context_scaling": 0.8
+  },
+  "verification": {
+    "critic_enabled": false,
+    "critic_mode": "finish_and_message",
+    "enable_iterative_refinement": false,
+    "critic_threshold": 0.6,
+    "max_refinement_iterations": 3,
+    "critic_server_url": null,
+    "critic_model_name": null
+  },
+  "enable_classify_and_switch_llm_tool": true,
+  "meta_profile_ref": "openhands-router-adaptive",
+  "tool_concurrency_limit": 1
+}
