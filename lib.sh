@@ -42,3 +42,37 @@ wait_until_ready() {
   done
   return 1
 }
+
+# Seeds files/state-seed/* into the openhands-state volume on a fresh install.
+# Idempotent: does nothing once the volume already has data, so re-running
+# install.sh never overwrites a user's settings, profiles or conversations.
+# The container runs its agent server as uid 10001, which is hard-coded here
+# and must match the value in install.sh.
+seed_state_volume() {
+  local seed_dir=$1 image=$2
+  docker volume inspect openhands-state >/dev/null 2>&1 || \
+    docker volume create openhands-state >/dev/null
+  # If the volume already holds user data, leave it alone. We probe with the
+  # same image that will run the service so we don't pull anything new.
+  if docker run --rm \
+       -v openhands-state:/state \
+       --entrypoint sh \
+       "$image" -c 'test -n "$(ls -A /state)"' >/dev/null 2>&1; then
+    log "openhands-state volume already populated; not reseeding."
+    return 0
+  fi
+  log "Seeding openhands-state volume with default agent, router and profiles"
+  docker run --rm \
+    -v openhands-state:/state \
+    -v "$seed_dir":/seed:ro \
+    --entrypoint sh \
+    "$image" -c '
+      set -eu
+      cp -a /seed/. /state/
+      # Match the permissions Agent Canvas expects on its own files.
+      chown -R 10001:10001 /state
+      chmod 700 /state
+      find /state -type f -name "*.json" -exec chmod 600 {} +
+      find /state -type d ! -path /state -exec chmod 700 {} +
+    '
+}
