@@ -101,7 +101,7 @@ existing install that was set up before this feature shipped, copy
 
 ```sh
 sudo systemctl stop openhands
-sudo docker run --rm --user 0 \
+sudo docker run --rm \
   -v openhands-state:/state \
   -v "$(pwd)/files/state-seed":/seed:ro \
   --entrypoint sh \
