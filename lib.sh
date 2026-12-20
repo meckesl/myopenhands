@@ -52,11 +52,9 @@ seed_state_volume() {
   local seed_dir=$1 image=$2
   docker volume inspect openhands-state >/dev/null 2>&1 || \
     docker volume create openhands-state >/dev/null
-  # Agent Canvas 1.46+ images run their entrypoint as uid 10001, and an empty
-  # docker volume mounts as root:root 0755 inside the container — so user
-  # 10001 can list /state but cannot write to it. Run as root for both the
-  # probe and the copy; the chown below hands ownership back to 10001.
-  if docker run --rm --user 0 \
+  # If the volume already holds user data, leave it alone. We probe with the
+  # same image that will run the service so we don't pull anything new.
+  if docker run --rm \
        -v openhands-state:/state \
        --entrypoint sh \
        "$image" -c 'test -n "$(ls -A /state)"' >/dev/null 2>&1; then
@@ -64,7 +62,7 @@ seed_state_volume() {
     return 0
   fi
   log "Seeding openhands-state volume with default agent, router and profiles"
-  docker run --rm --user 0 \
+  docker run --rm \
     -v openhands-state:/state \
     -v "$seed_dir":/seed:ro \
     --entrypoint sh \
