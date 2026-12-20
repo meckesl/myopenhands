@@ -67,10 +67,7 @@ systemctl enable --now docker
 
 if [ -z "$VERSION" ]; then
   VERSION=$(latest_version || true)
-  if [ -z "$VERSION" ]; then
-    warn "Could not look up the latest OpenHands release; falling back to ${DEFAULT_VERSION}."
-    VERSION=$DEFAULT_VERSION
-  fi
+  [ -n "$VERSION" ] || die "Could not look up the latest OpenHands release; pass --version (e.g. --version 1.46.0)."
 fi
 IMAGE="${IMAGE_REPO}:${VERSION}"
 
@@ -102,11 +99,6 @@ chown 10001:10001 "$PROJECTS_DIR"
 
 log "Pulling ${IMAGE} (several GB, this can take a while)"
 docker pull -q "$IMAGE"
-
-# Seed the openhands-state volume with the default agent profile, model router
-# and LLM profile set so the user gets a routing-capable install out of the
-# box. Skipped automatically if the volume already holds user data.
-seed_state_volume "$(cd "$(dirname "$0")" && pwd)/files/state-seed" "$IMAGE"
 
 log "Installing the openhands systemd service"
 install -m 644 files/openhands.service /etc/systemd/system/openhands.service
