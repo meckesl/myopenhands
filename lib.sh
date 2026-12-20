@@ -5,8 +5,6 @@ CONF_DIR=/etc/openhands
 CONF_FILE=$CONF_DIR/openhands.conf
 SECRETS_FILE=$CONF_DIR/container.env
 IMAGE_REPO=ghcr.io/openhands/agent-canvas
-# Used when the latest-release lookup fails (offline VPS, GitHub hiccup).
-DEFAULT_VERSION=1.54.0
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mWARNING:\033[0m %s\n' "$*" >&2; }
@@ -41,38 +39,4 @@ wait_until_ready() {
     sleep 5
   done
   return 1
-}
-
-# Seeds files/state-seed/* into the openhands-state volume on a fresh install.
-# Idempotent: does nothing once the volume already has data, so re-running
-# install.sh never overwrites a user's settings, profiles or conversations.
-# The container runs its agent server as uid 10001, which is hard-coded here
-# and must match the value in install.sh.
-seed_state_volume() {
-  local seed_dir=$1 image=$2
-  docker volume inspect openhands-state >/dev/null 2>&1 || \
-    docker volume create openhands-state >/dev/null
-  # If the volume already holds user data, leave it alone. We probe with the
-  # same image that will run the service so we don't pull anything new.
-  if docker run --rm \
-       -v openhands-state:/state \
-       --entrypoint sh \
-       "$image" -c 'test -n "$(ls -A /state)"' >/dev/null 2>&1; then
-    log "openhands-state volume already populated; not reseeding."
-    return 0
-  fi
-  log "Seeding openhands-state volume with default agent, router and profiles"
-  docker run --rm \
-    -v openhands-state:/state \
-    -v "$seed_dir":/seed:ro \
-    --entrypoint sh \
-    "$image" -c '
-      set -eu
-      cp -a /seed/. /state/
-      # Match the permissions Agent Canvas expects on its own files.
-      chown -R 10001:10001 /state
-      chmod 700 /state
-      find /state -type f -name "*.json" -exec chmod 600 {} +
-      find /state -type d ! -path /state -exec chmod 700 {} +
-    '
 }

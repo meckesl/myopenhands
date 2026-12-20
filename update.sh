@@ -13,10 +13,7 @@ require_root
 VERSION=${1:-}
 if [ -z "$VERSION" ]; then
   VERSION=$(latest_version || true)
-  if [ -z "$VERSION" ]; then
-    warn "Could not look up the latest OpenHands release; falling back to ${DEFAULT_VERSION}."
-    VERSION=$DEFAULT_VERSION
-  fi
+  [ -n "$VERSION" ] || die "Could not look up the latest OpenHands release; pass a version, e.g. ./update.sh 1.46.0"
 fi
 NEW_IMAGE="${IMAGE_REPO}:${VERSION}"
 
